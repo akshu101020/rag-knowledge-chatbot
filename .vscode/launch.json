@@ -1,0 +1,68 @@
+{
+  // Run and Debug panel (Ctrl+Shift+D). Pick a configuration and press F5.
+  // LLM/embedding providers are read from .env (copy .env.example). Default: offline mode.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Web UI (http://127.0.0.1:8000)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["rag_chatbot.api:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Ingest sample documents",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "rag_chatbot",
+      "args": ["ingest", "sample_docs"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Ask a question",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "rag_chatbot",
+      "args": ["ask", "${input:question}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Chat in terminal",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "rag_chatbot",
+      "args": ["chat"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Evaluate retrieval quality",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/eval/run_eval.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tests (pytest)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-v"],
+      "cwd": "${workspaceFolder}",
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "question",
+      "type": "promptString",
+      "description": "Question for the knowledge base",
+      "default": "How many vacation days do new employees get?"
+    }
+  ]
+}

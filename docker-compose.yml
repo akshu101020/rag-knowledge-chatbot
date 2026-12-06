@@ -1,0 +1,27 @@
+services:
+  chatbot:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ragdata:/app/data
+
+  # Optional: fully local LLM + embeddings.
+  # Start with `docker compose --profile ollama up`, then:
+  #   docker compose exec ollama ollama pull llama3.1
+  #   docker compose exec ollama ollama pull nomic-embed-text
+  # and set RAG_LLM_PROVIDER=ollama, RAG_EMBEDDING_PROVIDER=ollama, RAG_OLLAMA_BASE_URL=http://ollama:11434
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ragdata:
+  ollama:

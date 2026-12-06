@@ -1,0 +1,18 @@
+[project]
+name = "rag-knowledge-chatbot"
+version = "1.0.0"
+description = "Retrieval-augmented generation chatbot over your own documents (LangChain + FAISS)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]

@@ -1,0 +1,55 @@
+{
+  // Run with: Terminal → Run Task…
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Setup: Python environment",
+      "detail": "Create .venv and install dependencies (run once, takes a few minutes)",
+      "type": "shell",
+      "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install --upgrade pip; .venv\\Scripts\\python -m pip install -r requirements-dev.txt",
+      "osx": { "command": "python3 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -r requirements-dev.txt" },
+      "linux": { "command": "python3 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -r requirements-dev.txt" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Ingest sample documents",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} -m rag_chatbot ingest sample_docs",
+      "problemMatcher": []
+    },
+    {
+      "label": "Reset index",
+      "detail": "Required after changing the embedding provider",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} -m rag_chatbot reset --yes",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: pytest",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} -m pytest -v",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Evaluate retrieval quality",
+      "type": "shell",
+      "command": "${command:python.interpreterPath} eval/run_eval.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker: run chatbot",
+      "detail": "Web UI on http://localhost:8000",
+      "type": "shell",
+      "command": "docker compose up --build",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Docker: stop",
+      "type": "shell",
+      "command": "docker compose down",
+      "problemMatcher": []
+    }
+  ]
+}

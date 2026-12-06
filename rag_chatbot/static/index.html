@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Knowledge Base Chat</title>
+<style>
+  :root { --bg:#f7f7f5; --panel:#fff; --border:#e5e4df; --text:#1f2328; --muted:#6b6f76; --accent:#2f6fde; --accent-soft:#e8f0fd; --user:#2f6fde; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--text); background:var(--bg); height:100vh; display:flex; }
+  aside { width:300px; background:var(--panel); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:1rem; gap:1rem; }
+  aside h1 { font-size:1.1rem; margin:0; }
+  .meta { font-size:.78rem; color:var(--muted); }
+  .drop { border:2px dashed var(--border); border-radius:10px; padding:1.2rem; text-align:center; color:var(--muted); font-size:.85rem; cursor:pointer; transition:.15s; }
+  .drop.over, .drop:hover { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .docs { list-style:none; margin:0; padding:0; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:.4rem; }
+  .docs li { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.5rem .6rem; border:1px solid var(--border); border-radius:8px; font-size:.83rem; }
+  .docs li .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; }
+  .docs li button { border:none; background:none; color:var(--muted); cursor:pointer; font-size:1rem; }
+  .docs li button:hover { color:#d33; }
+  main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  header { padding:.85rem 1.5rem; border-bottom:1px solid var(--border); background:var(--panel); display:flex; justify-content:space-between; align-items:center; }
+  .badge { font-size:.72rem; padding:.2rem .55rem; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+  #messages { flex:1; overflow-y:auto; padding:1.5rem; display:flex; flex-direction:column; gap:1rem; }
+  .msg { max-width:780px; line-height:1.55; font-size:.93rem; }
+  .msg.user { align-self:flex-end; background:var(--user); color:#fff; padding:.6rem .9rem; border-radius:14px 14px 4px 14px; }
+  .msg.bot { align-self:flex-start; background:var(--panel); border:1px solid var(--border); padding:.8rem 1rem; border-radius:14px 14px 14px 4px; }
+  .msg.bot ul { margin:.3rem 0; padding-left:1.2rem; }
+  .cite { display:inline-block; font-size:.7rem; background:var(--accent-soft); color:var(--accent); border-radius:4px; padding:0 .3rem; margin:0 1px; cursor:pointer; vertical-align:super; }
+  details { margin-top:.6rem; font-size:.8rem; color:var(--muted); }
+  summary { cursor:pointer; }
+  .src { border-left:3px solid var(--accent); padding:.3rem .6rem; margin:.4rem 0; background:#fafafa; }
+  .src.flash { background:var(--accent-soft); }
+  .src b { color:var(--text); }
+  .empty { margin:auto; text-align:center; color:var(--muted); max-width:420px; }
+  form { display:flex; gap:.6rem; padding:1rem 1.5rem; border-top:1px solid var(--border); background:var(--panel); }
+  textarea { flex:1; resize:none; border:1px solid var(--border); border-radius:10px; padding:.7rem; font:inherit; font-size:.93rem; }
+  .btn { background:var(--accent); color:#fff; border:none; border-radius:10px; padding:0 1.2rem; font-weight:600; cursor:pointer; }
+  .btn:disabled { opacity:.5; }
+  .ghost { background:none; border:1px solid var(--border); border-radius:8px; padding:.35rem .7rem; cursor:pointer; font-size:.8rem; }
+  .toast { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); background:#1f2328; color:#fff; padding:.5rem 1rem; border-radius:8px; font-size:.85rem; opacity:0; transition:.2s; }
+  .toast.show { opacity:1; }
+</style>
+</head>
+<body>
+<aside>
+  <div>
+    <h1>📚 Knowledge Base</h1>
+    <div class="meta" id="status">connecting…</div>
+  </div>
+  <label class="drop" id="drop">
+    <input type="file" id="file" multiple hidden accept=".pdf,.txt,.md,.markdown,.csv,.json,.html,.htm,.docx" />
+    Drop files here or click to upload<br /><span class="meta">PDF · TXT · MD · CSV · JSON · HTML · DOCX</span>
+  </label>
+  <ul class="docs" id="docs"></ul>
+</aside>
+<main>
+  <header>
+    <strong>Chat with your documents</strong>
+    <div><span class="badge" id="mode">…</span> <button class="ghost" id="newchat">New chat</button></div>
+  </header>
+  <div id="messages"><div class="empty" id="empty">Upload documents on the left, then ask a question. Answers are grounded in your files and cite their sources.</div></div>
+  <form id="form">
+    <textarea id="q" rows="2" placeholder="Ask a question about your documents… (Enter to send, Shift+Enter for newline)"></textarea>
+    <button class="btn" id="send">Send</button>
+  </form>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let sessionId = null;
+let busy = false;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); }
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function render(md, msgId) {
+  const lines = esc(md).split("\n");
+  let html = "", inList = false;
+  for (const line of lines) {
+    const m = line.match(/^\s*[-*•]\s+(.*)/);
+    if (m) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${m[1]}</li>`; continue; }
+    if (inList) { html += "</ul>"; inList = false; }
+    html += line.trim() ? `<p style="margin:.3rem 0">${line}</p>` : "";
+  }
+  if (inList) html += "</ul>";
+  return html
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[(\d+)\]/g, `<span class="cite" data-msg="${msgId}" data-n="$1">$1</span>`);
+}
+
+async function refresh() {
+  try {
+    const [h, docs] = await Promise.all([fetch("/api/health").then((r) => r.json()), fetch("/api/documents").then((r) => r.json())]);
+    $("status").textContent = `${h.documents} document(s) · ${h.chunks} chunks · ${h.embedding_provider} embeddings`;
+    $("mode").textContent = h.mode === "llm" ? `LLM: ${h.llm_provider}` : "Extractive (offline)";
+    $("docs").innerHTML = docs.map((d) => `<li title="${esc(d.filename)}"><div style="min-width:0"><div class="name">${esc(d.filename)}</div><div class="meta">${d.num_chunks} chunks · ${d.file_type}</div></div><button data-id="${d.doc_id}" title="Delete">✕</button></li>`).join("");
+  } catch { $("status").textContent = "API unreachable"; }
+}
+
+async function upload(files) {
+  if (!files.length) return;
+  const fd = new FormData();
+  [...files].forEach((f) => fd.append("files", f));
+  toast(`Indexing ${files.length} file(s)…`);
+  const r = await fetch("/api/documents", { method: "POST", body: fd });
+  const body = await r.json();
+  if (!r.ok) { toast("Upload failed: " + (body.detail?.[0]?.error || r.status)); return; }
+  const n = body.documents.filter((d) => !d.skipped).length;
+  toast(`Indexed ${n} file(s)` + (body.errors.length ? `, ${body.errors.length} failed` : ""));
+  refresh();
+}
+
+$("file").onchange = (e) => upload(e.target.files);
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); };
+$("docs").onclick = async (e) => {
+  const id = e.target.dataset.id;
+  if (id && confirm("Remove this document from the knowledge base?")) { await fetch(`/api/documents/${id}`, { method: "DELETE" }); refresh(); }
+};
+$("messages").onclick = (e) => {
+  if (!e.target.classList.contains("cite")) return;
+  const box = document.querySelector(`#${e.target.dataset.msg} details`);
+  if (!box) return;
+  box.open = true;
+  const src = box.querySelector(`[data-n="${e.target.dataset.n}"]`);
+  if (src) { src.classList.add("flash"); src.scrollIntoView({ block: "nearest" }); setTimeout(() => src.classList.remove("flash"), 1200); }
+};
+$("newchat").onclick = () => { if (sessionId) fetch(`/api/sessions/${sessionId}`, { method: "DELETE" }); sessionId = null; $("messages").innerHTML = ""; };
+
+function addMessage(cls, html) {
+  $("empty")?.remove();
+  const div = document.createElement("div");
+  div.className = `msg ${cls}`;
+  div.id = "m" + Math.random().toString(36).slice(2);
+  div.innerHTML = html;
+  $("messages").appendChild(div);
+  $("messages").scrollTop = $("messages").scrollHeight;
+  return div;
+}
+
+async function ask(question) {
+  busy = true; $("send").disabled = true;
+  addMessage("user", esc(question));
+  const bot = addMessage("bot", '<span class="meta">Searching documents…</span>');
+  let text = "", sources = [];
+  try {
+    const r = await fetch("/api/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, session_id: sessionId }) });
+    const reader = r.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split("\n\n");
+      buffer = events.pop();
+      for (const raw of events) {
+        if (!raw.startsWith("data: ")) continue;
+        const ev = JSON.parse(raw.slice(6));
+        if (ev.type === "session") sessionId = ev.session_id;
+        else if (ev.type === "sources") sources = ev.sources;
+        else if (ev.type === "token") { text += ev.content; bot.innerHTML = render(text, bot.id); }
+        else if (ev.type === "error") { text += `\n\n⚠️ ${ev.message}`; bot.innerHTML = render(text, bot.id); }
+      }
+      $("messages").scrollTop = $("messages").scrollHeight;
+    }
+    if (sources.length) {
+      bot.innerHTML += `<details><summary>${sources.length} source(s)</summary>${sources.map((s) =>
+        `<div class="src" data-n="${s.index}"><b>[${s.index}] ${esc(s.source)}${s.page ? ` · p.${s.page}` : ""}${s.section ? ` · ${esc(s.section)}` : ""}</b> <span>(relevance ${s.score.toFixed(2)})</span><div>${esc(s.snippet)}</div></div>`).join("")}</details>`;
+    }
+  } catch (err) {
+    bot.innerHTML = `⚠️ ${esc(String(err))}`;
+  } finally {
+    busy = false; $("send").disabled = false; $("q").focus();
+  }
+}
+
+$("form").onsubmit = (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q && !busy) { $("q").value = ""; ask(q); } };
+$("q").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } };
+refresh();
+</script>
+</body>
+</html>

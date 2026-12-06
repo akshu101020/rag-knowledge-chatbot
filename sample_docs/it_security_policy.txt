@@ -1,0 +1,19 @@
+NORTHWIND LABS - INFORMATION SECURITY POLICY (v3.2)
+
+1. PASSWORDS AND AUTHENTICATION
+All accounts must use passwords of at least 14 characters. Passwords must be stored in the company password manager, 1Password. Multi-factor authentication (MFA) is mandatory for email, source control, cloud consoles, and the HR system. Hardware security keys (YubiKey) are required for anyone with production access.
+
+2. DEVICES
+Company laptops must have full-disk encryption enabled and must lock automatically after 5 minutes of inactivity. Operating system security updates must be installed within 7 days of release. Personal devices may be used for email and chat only if enrolled in the mobile device management (MDM) system.
+
+3. DATA CLASSIFICATION
+Data is classified into four levels: Public, Internal, Confidential, and Restricted. Customer data is always classified as Restricted. Restricted data must never be copied to personal devices, pasted into third-party AI tools, or shared outside approved systems.
+
+4. INCIDENT REPORTING
+Suspected security incidents, including lost devices and phishing emails that were clicked, must be reported to security@northwindlabs.example within 1 hour of discovery. The security team runs a blameless post-incident review for every incident rated medium severity or higher.
+
+5. ACCESS REVIEWS
+Managers review the access rights of their team members every quarter. Access is revoked within 24 hours when an employee leaves the company.
+
+6. SECURITY TRAINING
+All employees complete security awareness training during onboarding and annually thereafter. Engineers additionally complete secure coding training covering the OWASP Top 10.
